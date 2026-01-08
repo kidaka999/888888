@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>เข็นของให้ถึงบ้าน</title>
+<style>
+body{font-family:Arial;background:#f6f6f6;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(6,60px);grid-template-rows:repeat(6,60px);gap:2px;margin:auto}
+.cell{width:60px;height:60px;border:1px solid #333;display:flex;align-items:center;justify-content:center;font-size:26px;background:#fff}
+.wall{background:#444}
+.panel{background:#fff;padding:10px;width:260px;border:1px solid #ccc}
+.game{display:flex;gap:20px;justify-content:center}
+button,select{margin:4px;padding:6px}
+</style>
+</head>
+<body>
+
+<!-- หน้าใส่ชื่อ -->
+<div id="namePage">
+<img src="https://i.ibb.co/GKTz1fP/start.png" width="220"><br>
+<h1>กรอกข้อมูลก่อนเข้าสิจ๊ะ</h1>
+<input id="inputName" placeholder="ชื่อ–สกุล"><br><br>
+<input id="inputNo" type="number" placeholder="เลขที่"><br><br>
+<button onclick="startGame()">▶️ เริ่มเกม</button>
+</div>
+
+<!-- หน้าเกม -->
+<div id="gamePage" style="display:none">
+<h3 id="playerInfo"></h3>
+<p id="levelInfo"></p>
+
+<div class="game">
+<div class="grid" id="grid"></div>
+
+<div class="panel">
+<b>⚖️ วัตถุ</b><br>
+<select id="weight">
+<option value="light">เบา</option>
+<option value="medium" selected>ปานกลาง</option>
+<option value="heavy">หนัก</option>
+</select><br>
+
+<b>💨 แรง</b><br>
+<select id="force">
+<option value="1">แรงเบา</option>
+<option value="2">แรงปานกลาง</option>
+<option value="3">แรงมาก</option>
+</select><br><br>
+
+<button onclick="move('up')">⬆️</button><br>
+<button onclick="move('left')">⬅️</button>
+<button onclick="move('right')">➡️</button><br>
+<button onclick="move('down')">⬇️</button>
+
+<p id="status"></p>
+</div>
+</div>
+</div>
+
+<!-- หน้าสรุป -->
+<div id="summaryPage" style="display:none">
+<h2>🏆 สรุปผลคะแนน</h2>
+<p id="summaryText"></p>
+<img src="https://i.ibb.co/5hCJTrXF/finish.png" width="200"><br><br>
+<button onclick="location.reload()">🔄 เล่นใหม่</button>
+</div>
+
+<script>
+const grid=document.getElementById("grid");
+const status=document.getElementById("status");
+const forceSelect=document.getElementById("force");
+const weightSelect=document.getElementById("weight");
+
+let name,no,levelIndex=0,score=0;
+let player={x:0,y:0};
+let targetReached=true;
+let movesLeft=0;
+
+const levels=[
+{
+ start:{x:0,y:0}, home:{x:5,y:5},
+ walls:[{x:1,y:0},{x:1,y:1},{x:2,y:1},{x:3,y:2},{x:4,y:3}],
+ maxMoves:10, score:10
+},
+{
+ start:{x:0,y:5}, home:{x:5,y:0},
+ walls:[{x:1,y:4},{x:2,y:4},{x:3,y:3},{x:3,y:2},{x:4,y:2}],
+ maxMoves:9, score:15
+},
+{
+ start:{x:5,y:0}, home:{x:0,y:5}, target:{x:3,y:3},
+ walls:[{x:2,y:1},{x:2,y:2},{x:2,y:3},{x:4,y:3},{x:4,y:4}],
+ maxMoves:8, score:20
+},
+{
+ start:{x:5,y:5}, home:{x:0,y:0},
+ walls:[{x:1,y:2},{x:2,y:2},{x:3,y:2},{x:3,y:3},{x:4,y:3},{x:4,y:4}],
+ maxMoves:7, score:25
+}
+];
+
+function startGame(){
+name=inputName.value.trim();
+no=inputNo.value.trim();
+if(!name||!no)return alert("กรอกข้อมูลให้ครบ");
+namePage.style.display="none";
+gamePage.style.display="block";
+playerInfo.innerText=`👤 ${name} | เลขที่ ${no}`;
+loadLevel();
+}
+
+function loadLevel(){
+const lv=levels[levelIndex];
+player={...lv.start};
+targetReached=!lv.target;
+movesLeft=lv.maxMoves;
+status.innerText="";
+updateInfo();
+draw();
+}
+
+function updateInfo(){
+levelInfo.innerText=`📍 ด่านที่ ${levelIndex+1} | เดินได้อีก ${movesLeft} ครั้ง`;
+}
+
+function draw(){
+grid.innerHTML="";
+const lv=levels[levelIndex];
+for(let y=0;y<6;y++){
+for(let x=0;x<6;x++){
+const c=document.createElement("div");
+c.className="cell";
+if(player.x===x&&player.y===y)c.textContent="📦";
+if(lv.home.x===x&&lv.home.y===y)c.textContent="🏠";
+if(lv.target&&lv.target.x===x&&lv.target.y===y)c.textContent="🎯";
+lv.walls.forEach(w=>{if(w.x===x&&w.y===y)c.classList.add("wall")});
+grid.appendChild(c);
+}}
+}
+
+function move(dir){
+if(movesLeft<=0){
+status.innerText="❌ เดินเกินจำนวน กำลังเริ่มใหม่";
+loadLevel();return;
+}
+
+const lv=levels[levelIndex];
+let dx=0,dy=0;
+if(dir==="up")dy=-1;
+if(dir==="down")dy=1;
+if(dir==="left")dx=-1;
+if(dir==="right")dx=1;
+
+let force=parseInt(forceSelect.value);
+const weight=weightSelect.value;
+if(weight==="light")force+=1;
+if(weight==="heavy")force=Math.max(1,force-1);
+
+for(let i=0;i<force;i++){
+const nx=player.x+dx;
+const ny=player.y+dy;
+if(nx<0||ny<0||nx>5||ny>5)break;
+if(lv.walls.some(w=>w.x===nx&&w.y===ny))break;
+player.x=nx;player.y=ny;
+}
+
+movesLeft--;
+updateInfo();
+
+if(lv.target&&player.x===lv.target.x&&player.y===lv.target.y){
+targetReached=true;
+status.innerText="🎯 ถึงเป้าหมายแล้ว ไปบ้านต่อ!";
+}
+
+if(player.x===lv.home.x&&player.y===lv.home.y){
+if(lv.target&&!targetReached){
+status.innerText="⚠️ ต้องไปจุดเป้าหมายก่อน";
+draw();return;
+}
+score+=lv.score;
+levelIndex++;
+if(levelIndex>=levels.length){
+gamePage.style.display="none";
+summaryPage.style.display="block";
+summaryText.innerText=`${name} เลขที่ ${no}\n⭐ คะแนนรวม ${score}`;
+return;
+}
+loadLevel();return;
+}
+draw();
+}
+</script>
+</body>
+</html>
